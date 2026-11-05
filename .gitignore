@@ -1,0 +1,27 @@
+# --- OS / editors -------------------------------------------------------------
+.DS_Store
+.vscode/
+.idea/
+*.swp
+
+# --- Node.js (src/) -----------------------------------------------------------
+node_modules/
+npm-debug.log*
+.npm/
+
+# --- Local environment and secrets -------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- Database dumps -----------------------------------------------------------
+# NEVER ignore *.sql: the scripts in db/ are the deliverable.
+dbs2_backup.sql
+*.sql.gz
+*.dump
+dumps/
+
+# --- Runtime data -------------------------------------------------------------
+src/public/uploads/*
+*.log
+

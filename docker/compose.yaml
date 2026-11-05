@@ -1,0 +1,44 @@
+# MySQL 8 for DBS2 — implements D-011 (see DECISIONS.md) and docs/04-database.md §1.
+#
+# From the repository root:
+#   cp docker/.env.example docker/.env
+#   docker compose -f docker/compose.yaml up -d --wait
+#
+# The schema is NOT mounted as an initdb directory on purpose: the scripts must run in the
+# order 00_drop -> 05_seed (D-009) and the seed has to execute after the triggers exist.
+# Build it with `bash db/run_all.sh` (docs/04-database.md §7).
+name: dbs2
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: dbs2-mysql
+    restart: unless-stopped
+    # Apple Silicon: uncomment the next line if the image refuses to start.
+    # platform: linux/amd64
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-dbs2}
+      MYSQL_USER: ${MYSQL_USER:-dbs2_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dbs2_password}
+      TZ: ${TZ:-Asia/Ho_Chi_Minh}
+    ports:
+      # Bound to loopback only; override the host port with MYSQL_PORT (see docker/.env.example).
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - dbs2_mysql_data:/var/lib/mysql
+    healthcheck:
+      # $$ escapes Compose interpolation so the container's shell expands the password.
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+volumes:
+  dbs2_mysql_data:
+    # Pinned so the volume keeps the name used by the documented `docker run` fallback.
+    name: dbs2_mysql_data
