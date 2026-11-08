@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= title %> · DBS2 Money Lover</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a class="brand" href="/">DBS2 · Money Lover SQL</a>
+      <nav class="nav">
+        <a href="/" class="<%= activeTab === 'explorer' ? 'active' : '' %>">SQL Swagger</a>
+        <a href="/transactions/new" class="<%= activeTab === 's1' ? 'active' : '' %>">S1 · Thêm/Sửa GD</a>
+        <a href="/transactions" class="<%= activeTab === 's2' ? 'active' : '' %>">S2 · Danh sách &amp; Tìm</a>
+        <a href="/reports" class="<%= activeTab === 's3' ? 'active' : '' %>">S3 · Báo cáo &amp; Hàm</a>
+      </nav>
+      <a class="actor-pill" href="/demo-login" title="Đổi người dùng demo (RC-10)">
+        Actor: <strong><%= actorUserId %></strong>
+      </a>
+    </div>
+  </header>
+  <main class="container">

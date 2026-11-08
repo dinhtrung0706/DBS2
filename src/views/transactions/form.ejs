@@ -1,0 +1,84 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div>
+    <h1><%= mode === 'create' ? 'Thêm giao dịch (S1)' : 'Sửa giao dịch ' + form.transaction_id + ' (S1)' %></h1>
+    <p class="muted">Gọi qua <code><%= mode === 'create' ? 'sp_transaction_insert' : 'sp_transaction_update' %></code> · Actor: <strong><%= actorUserId %></strong></p>
+  </div>
+  <a class="btn" href="/transactions">Quay lại danh sách</a>
+</div>
+
+<%- include('../partials/banner') %>
+
+<form method="POST" action="<%= mode === 'create' ? '/transactions' : '/transactions/' + form.transaction_id %>" class="card form-card" id="tx-form">
+  <% if (mode === 'create') { %>
+    <div class="field">
+      <label for="transaction_id">Mã giao dịch</label>
+      <input id="transaction_id" name="transaction_id" value="<%= form.transaction_id %>" required />
+      <% if (fieldErrors.transaction_id) { %><div class="field-err"><%= fieldErrors.transaction_id %></div><% } %>
+    </div>
+  <% } else { %>
+    <input type="hidden" name="status" value="<%= form.status %>" />
+    <div class="field">
+      <label>Trạng thái hiện tại</label>
+      <div><span class="status-badge status-<%= form.status %>"><%= form.status === 'recorded' ? 'Đang ghi nhận' : 'Đã hủy' %></span></div>
+    </div>
+  <% } %>
+
+  <div class="field">
+    <label for="wallet_id">Ví</label>
+    <select id="wallet_id" name="wallet_id" required>
+      <option value="">-- Chọn ví --</option>
+      <% wallets.forEach(w => { %>
+        <option value="<%= w.wallet_id %>" <%= w.wallet_id === form.wallet_id ? 'selected' : '' %>>
+          <%= w.wallet_name %> (<%= w.wallet_id %>) · <%= formatVnd(w.current_balance) %>
+        </option>
+      <% }) %>
+    </select>
+    <% if (fieldErrors.wallet_id) { %><div class="field-err"><%= fieldErrors.wallet_id %></div><% } %>
+  </div>
+
+  <div class="field">
+    <label>Loại giao dịch</label>
+    <div class="radio-row">
+      <label><input type="radio" name="transaction_type" value="expense" <%= form.transaction_type !== 'income' ? 'checked' : '' %> /> Chi tiêu (expense)</label>
+      <label><input type="radio" name="transaction_type" value="income" <%= form.transaction_type === 'income' ? 'checked' : '' %> /> Thu nhập (income)</label>
+    </div>
+    <% if (fieldErrors.transaction_type) { %><div class="field-err"><%= fieldErrors.transaction_type %></div><% } %>
+  </div>
+
+  <div class="field">
+    <label for="category_id">Danh mục</label>
+    <select id="category_id" name="category_id" required>
+      <option value="">-- Chọn danh mục --</option>
+      <% categories.forEach(c => { %>
+        <option value="<%= c.category_id %>" data-cat-type="<%= c.category_type %>" <%= c.category_id === form.category_id ? 'selected' : '' %>>
+          [<%= c.category_type === 'income' ? 'Thu' : 'Chi' %>] <%= c.category_name %> (<%= c.category_id %>)
+        </option>
+      <% }) %>
+    </select>
+    <% if (fieldErrors.category_id) { %><div class="field-err"><%= fieldErrors.category_id %></div><% } %>
+  </div>
+
+  <div class="field">
+    <label for="amount">Số tiền (VNĐ)</label>
+    <input id="amount" name="amount" value="<%= form.amount %>" placeholder="VD: 250000 hoặc 1.500.000" required />
+    <% if (fieldErrors.amount) { %><div class="field-err"><%= fieldErrors.amount %></div><% } %>
+  </div>
+
+  <div class="field">
+    <label for="occurred_on">Ngày phát sinh</label>
+    <input id="occurred_on" type="datetime-local" name="occurred_on" value="<%= form.occurred_on %>" required />
+    <% if (fieldErrors.occurred_on) { %><div class="field-err"><%= fieldErrors.occurred_on %></div><% } %>
+  </div>
+
+  <div class="field">
+    <label for="note">Ghi chú</label>
+    <textarea id="note" name="note" maxlength="500" rows="2"><%= form.note %></textarea>
+  </div>
+
+  <div class="actions">
+    <button type="submit" class="btn btn-primary"><%= mode === 'create' ? 'Lưu giao dịch' : 'Cập nhật giao dịch' %></button>
+    <a class="btn" href="/transactions">Hủy bỏ</a>
+  </div>
+</form>
+<%- include('../partials/foot') %>

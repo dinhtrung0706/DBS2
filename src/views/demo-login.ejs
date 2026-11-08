@@ -1,0 +1,27 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <div>
+    <h1>Chọn người dùng Demo (RC-10)</h1>
+    <p class="muted">Giá trị <code>user_id</code> được lưu trong session và truyền vào tham số <code>p_actor_user_id</code> ở mọi procedure.</p>
+  </div>
+</div>
+<%- include('partials/banner') %>
+
+<form method="POST" action="/demo-login" class="card form-card">
+  <label for="user_id">Người dùng cá nhân (<code>personal_user</code>)</label>
+  <select id="user_id" name="user_id">
+    <% actors.forEach(a => { %>
+      <option value="<%= a.user_id %>" <%= a.user_id === actorUserId ? 'selected' : '' %>>
+        <%= a.full_name %> (<%= a.user_id %>) — <%= a.status %>
+      </option>
+    <% }) %>
+  </select>
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Áp dụng Actor</button>
+  </div>
+</form>
+
+<form method="POST" action="/demo-logout" class="inline-form" style="margin-top: 12px;">
+  <button type="submit" class="btn">Đặt lại U001</button>
+</form>
+<%- include('partials/foot') %>

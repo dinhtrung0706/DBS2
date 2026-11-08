@@ -1,0 +1,126 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div>
+    <h1>Báo cáo &amp; Hàm SQL (S3)</h1>
+    <p class="muted">Panel A: <code>sp_category_spending_report</code> · Panel B: <code>fn_budget_usage</code> · Panel C: <code>fn_wallet_balance</code></p>
+  </div>
+</div>
+
+<%- include('../partials/banner') %>
+
+<section class="card" style="margin-bottom: 16px;">
+  <h2>Panel A — Chi tiêu theo danh mục (<code>sp_category_spending_report</code>)</h2>
+  <form method="GET" action="/reports" class="filter-grid" style="margin-bottom: 12px;">
+    <input type="hidden" name="budget_id" value="<%= filters.budget_id %>" />
+    <input type="hidden" name="category_id" value="<%= filters.category_id %>" />
+    <div class="field">
+      <label for="from_date">Từ ngày</label>
+      <input id="from_date" type="date" name="from_date" value="<%= filters.from_date %>" />
+    </div>
+    <div class="field">
+      <label for="to_date">Đến ngày</label>
+      <input id="to_date" type="date" name="to_date" value="<%= filters.to_date %>" />
+    </div>
+    <div class="field">
+      <label for="min_total">Tổng chi tối thiểu (HAVING)</label>
+      <input id="min_total" name="min_total" value="<%= filters.min_total %>" />
+    </div>
+    <div class="field" style="align-self:end;">
+      <button type="submit" class="btn btn-primary">Chạy báo cáo</button>
+    </div>
+  </form>
+
+  <% if (!spendingRows.length) { %>
+    <p class="empty-state">Không có danh mục nào vượt mức tối thiểu.</p>
+  <% } else { %>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Danh mục</th>
+            <th scope="col" class="num">Số GD</th>
+            <th scope="col">Kỳ phát sinh</th>
+            <th scope="col" class="num">Tổng chi</th>
+            <th scope="col">Tỷ trọng</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% spendingRows.forEach(r => { const wPct = maxSpending > 0 ? Math.round((Number(r.total_amount) / maxSpending) * 100) : 0; %>
+            <tr>
+              <td><%= r.category_name %> (<code><%= r.category_id %></code>)</td>
+              <td class="num"><%= r.transaction_count %></td>
+              <td><%= formatDateVi(r.first_at) %> – <%= formatDateVi(r.last_at) %></td>
+              <td class="num"><%= formatVnd(r.total_amount) %></td>
+              <td><div class="bar-track"><div class="bar-fill" data-width="<%= wPct %>"></div></div></td>
+            </tr>
+          <% }) %>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th colspan="3">Tổng cộng</th>
+            <th class="num"><%= formatVnd(totalSpending) %></th>
+            <th></th>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  <% } %>
+</section>
+
+<div class="two-col">
+  <section class="card">
+    <h2>Panel B — Mức sử dụng ngân sách (<code>fn_budget_usage</code>)</h2>
+    <% if (!budgetOptions.length) { %>
+      <p class="empty-state">Chưa có ngân sách cho actor <%= actorUserId %>.</p>
+    <% } else { %>
+      <form method="GET" action="/reports" class="inline-grid" style="margin-bottom:12px;">
+        <input type="hidden" name="from_date" value="<%= filters.from_date %>" />
+        <input type="hidden" name="to_date" value="<%= filters.to_date %>" />
+        <input type="hidden" name="min_total" value="<%= filters.min_total %>" />
+        <select name="budget_id">
+          <% [...new Map(budgetOptions.map(b => [b.budget_id, b])).values()].forEach(b => { %>
+            <option value="<%= b.budget_id %>" <%= b.budget_id === filters.budget_id ? 'selected' : '' %>><%= b.budget_name %> (<%= b.budget_id %>)</option>
+          <% }) %>
+        </select>
+        <select name="category_id">
+          <% budgetOptions.filter(b => b.budget_id === filters.budget_id).forEach(b => { %>
+            <option value="<%= b.category_id %>" <%= b.category_id === filters.category_id ? 'selected' : '' %>><%= b.category_name %></option>
+          <% }) %>
+        </select>
+        <button type="submit" class="btn btn-primary">Tính hàm</button>
+      </form>
+      <% if (budgetCard) { %>
+        <div class="budget-box state-<%= budgetCard.state %>">
+          <div class="budget-meta">
+            <span>Đã chi: <strong><%= formatVnd(budgetCard.used_amount) %></strong> / Hạn mức: <strong><%= formatVnd(budgetCard.limit_amount) %></strong></span>
+            <span class="status-badge status-<%= budgetCard.state %>">
+              <%= budgetCard.state === 'over' ? 'Vượt hạn mức (+' + formatVnd(budgetCard.overspend) + ')' : budgetCard.state === 'warn' ? 'Sắp vượt (' + budgetCard.pct + '%)' : 'Bình thường (' + budgetCard.pct + '%)' %>
+            </span>
+          </div>
+          <div class="bar-track"><div class="bar-fill bar-<%= budgetCard.state %>" data-width="<%= Math.min(budgetCard.pct, 100) %>"></div></div>
+        </div>
+      <% } %>
+    <% } %>
+  </section>
+
+  <section class="card">
+    <h2>Panel C — Đối soát số dư ví (<code>fn_wallet_balance</code>)</h2>
+    <% if (!walletChecks.length) { %>
+      <p class="empty-state">Chưa có ví cho actor <%= actorUserId %>.</p>
+    <% } else { %>
+      <table>
+        <thead><tr><th>Ví</th><th class="num">Trigger stored</th><th class="num">fn_wallet_balance</th></tr></thead>
+        <tbody>
+          <% walletChecks.forEach(w => { %>
+            <tr>
+              <td><%= w.wallet_name %> (<code><%= w.wallet_id %></code>)</td>
+              <td class="num"><%= formatVnd(w.current_balance) %></td>
+              <td class="num"><%= formatVnd(w.fn_balance) %></td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    <% } %>
+  </section>
+</div>
+<%- include('../partials/foot') %>

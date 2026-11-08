@@ -1,0 +1,124 @@
+<%- include('../partials/head') %>
+<div class="page-head">
+  <div>
+    <h1>Danh sách giao dịch (S2)</h1>
+    <p class="muted">Truy vấn bởi <code>sp_transaction_search</code> · Xóa bởi <code>sp_transaction_delete</code> · Hủy bởi <code>sp_transaction_update</code></p>
+  </div>
+  <a class="btn btn-primary" href="/transactions/new">+ Thêm giao dịch</a>
+</div>
+
+<%- include('../partials/banner') %>
+
+<form method="GET" action="/transactions" class="card filter-form">
+  <div class="filter-grid">
+    <div class="field">
+      <label for="keyword">Từ khóa</label>
+      <input id="keyword" name="keyword" value="<%= filters.keyword %>" placeholder="Ghi chú, ví, danh mục..." />
+    </div>
+    <div class="field">
+      <label for="from_date">Từ ngày</label>
+      <input id="from_date" type="date" name="from_date" value="<%= filters.from_date %>" />
+      <% if (fieldErrors.from_date) { %><div class="field-err"><%= fieldErrors.from_date %></div><% } %>
+    </div>
+    <div class="field">
+      <label for="to_date">Đến ngày</label>
+      <input id="to_date" type="date" name="to_date" value="<%= filters.to_date %>" />
+    </div>
+    <div class="field">
+      <label for="transaction_type">Loại</label>
+      <select id="transaction_type" name="transaction_type">
+        <option value="">Tất cả</option>
+        <option value="income" <%= filters.transaction_type === 'income' ? 'selected' : '' %>>Thu nhập</option>
+        <option value="expense" <%= filters.transaction_type === 'expense' ? 'selected' : '' %>>Chi tiêu</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="status">Trạng thái</label>
+      <select id="status" name="status">
+        <option value="">Tất cả</option>
+        <option value="recorded" <%= filters.status === 'recorded' ? 'selected' : '' %>>Đang ghi nhận</option>
+        <option value="cancelled" <%= filters.status === 'cancelled' ? 'selected' : '' %>>Đã hủy</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="wallet_id">Ví</label>
+      <select id="wallet_id" name="wallet_id">
+        <option value="">Tất cả ví</option>
+        <% wallets.forEach(w => { %>
+          <option value="<%= w.wallet_id %>" <%= w.wallet_id === filters.wallet_id ? 'selected' : '' %>><%= w.wallet_name %> (<%= w.wallet_id %>)</option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="category_id">Danh mục</label>
+      <select id="category_id" name="category_id">
+        <option value="">Tất cả danh mục</option>
+        <% categories.forEach(c => { %>
+          <option value="<%= c.category_id %>" <%= c.category_id === filters.category_id ? 'selected' : '' %>><%= c.category_name %></option>
+        <% }) %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sort_key">Sắp xếp</label>
+      <select id="sort_key" name="sort_key">
+        <option value="date_desc" <%= filters.sort_key === 'date_desc' ? 'selected' : '' %>>Mới nhất</option>
+        <option value="date_asc" <%= filters.sort_key === 'date_asc' ? 'selected' : '' %>>Cũ nhất</option>
+        <option value="amount_desc" <%= filters.sort_key === 'amount_desc' ? 'selected' : '' %>>Số tiền giảm</option>
+        <option value="amount_asc" <%= filters.sort_key === 'amount_asc' ? 'selected' : '' %>>Số tiền tăng</option>
+      </select>
+    </div>
+  </div>
+  <div class="actions">
+    <button type="submit" class="btn btn-primary">Lọc &amp; Tìm</button>
+    <a class="btn" href="/transactions">Xóa lọc</a>
+    <span class="muted" style="margin-left:auto;"><%= rows.length %> giao dịch</span>
+  </div>
+</form>
+
+<div class="card table-wrap">
+  <% if (!rows.length) { %>
+    <p class="empty-state">Không có giao dịch nào khớp bộ lọc. <a href="/transactions">Xóa lọc</a> hoặc <a href="/transactions/new">Thêm giao dịch</a>.</p>
+  <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Mã</th>
+          <th scope="col">Ngày</th>
+          <th scope="col">Ví</th>
+          <th scope="col">Danh mục</th>
+          <th scope="col">Loại</th>
+          <th scope="col" class="num">Số tiền</th>
+          <th scope="col">Trạng thái</th>
+          <th scope="col">Ghi chú</th>
+          <th scope="col">Thao tác</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% rows.forEach(r => { %>
+          <tr class="<%= r.status === 'cancelled' ? 'row-cancelled' : '' %>">
+            <td><code><%= r.transaction_id %></code></td>
+            <td><%= formatDateVi(r.occurred_on) %></td>
+            <td><%= r.wallet_name %></td>
+            <td><%= r.category_name %></td>
+            <td><%= r.transaction_type === 'income' ? 'Thu nhập' : 'Chi tiêu' %></td>
+            <td class="num"><%= formatVnd(r.amount) %></td>
+            <td><span class="status-badge status-<%= r.status %>"><%= r.status === 'recorded' ? 'Đang ghi nhận' : 'Đã hủy' %></span></td>
+            <td><%= r.note || '—' %></td>
+            <td class="row-actions">
+              <a class="btn btn-xs" href="/transactions/<%= r.transaction_id %>/edit">Sửa</a>
+              <% if (r.status === 'recorded') { %>
+                <form method="POST" action="/transactions/<%= r.transaction_id %>/cancel" class="inline-form">
+                  <button type="submit" class="btn btn-xs btn-warn">Hủy</button>
+                </form>
+              <% } %>
+              <form method="POST" action="/transactions/<%= r.transaction_id %>/delete" class="inline-form" data-confirm="Xóa giao dịch <%= r.transaction_id %> — <%= formatVnd(r.amount) %>?">
+                <button type="submit" class="btn btn-xs btn-danger">Xóa</button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  <% } %>
+</div>
+<%- include('../partials/foot') %>

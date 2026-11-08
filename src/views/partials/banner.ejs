@@ -1,0 +1,10 @@
+<% if (typeof banner !== 'undefined' && banner) { %>
+  <div class="banner banner-<%= banner.type || 'error' %>" role="alert">
+    <div><%= banner.text %></div>
+    <% if (typeof offerCancelId !== 'undefined' && offerCancelId) { %>
+      <form method="POST" action="/transactions/<%= offerCancelId %>/cancel" class="inline-form">
+        <button type="submit" class="btn btn-warn">Hủy giao dịch <%= offerCancelId %> thay vì xóa</button>
+      </form>
+    <% } %>
+  </div>
+<% } %>

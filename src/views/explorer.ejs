@@ -1,0 +1,86 @@
+<%- include('partials/head') %>
+<div class="page-head">
+  <div>
+    <h1>SQL API Explorer (Swagger Mode)</h1>
+    <p class="muted">Click từng card để chạy trực tiếp Stored Procedure, Function &amp; kiểm tra ràng buộc trên MySQL 8 (<code>dbs2</code>). Mọi thao tác ghi đi qua procedure (R5).</p>
+  </div>
+</div>
+
+<section class="card readiness-card">
+  <div class="readiness-head">
+    <strong>Trạng thái triển khai CSDL (<code>dbs2</code>)</strong>
+    <span class="muted">Chạy <code>bash db/run_all.sh</code> sau khi hoàn thành TODO trong <code>db/</code></span>
+  </div>
+  <% if (!readiness.connected) { %>
+    <div class="banner banner-error"><%= readiness.error %></div>
+  <% } else { %>
+    <%
+      const procs = readiness.routines.filter(r => r.routine_type === 'PROCEDURE').length;
+      const funcs = readiness.routines.filter(r => r.routine_type === 'FUNCTION').length;
+    %>
+    <div class="stat-chips">
+      <span class="chip <%= readiness.tables.length >= 15 ? 'chip-ok' : 'chip-warn' %>">Bảng: <%= readiness.tables.length %>/15</span>
+      <span class="chip <%= procs >= 5 ? 'chip-ok' : 'chip-warn' %>">Procedures: <%= procs %>/5</span>
+      <span class="chip <%= funcs >= 2 ? 'chip-ok' : 'chip-warn' %>">Functions: <%= funcs %>/2</span>
+      <span class="chip <%= readiness.triggers.length >= 7 ? 'chip-ok' : 'chip-warn' %>">Triggers: <%= readiness.triggers.length %>/7+</span>
+    </div>
+  <% } %>
+</section>
+
+<section class="swagger-list">
+  <% operations.forEach((op, idx) => { %>
+    <details class="op-card op-<%= op.kind.toLowerCase() %>" <%= idx === 0 ? 'open' : '' %>>
+      <summary class="op-summary">
+        <span class="badge badge-<%= op.kind.toLowerCase() %>"><%= op.kind %></span>
+        <code class="op-title"><%= op.title %></code>
+        <span class="op-part"><%= op.part %> · <%= op.owner %></span>
+        <span class="op-desc"><%= op.summary %></span>
+      </summary>
+      <div class="op-body" data-op-id="<%= op.id %>">
+        <div class="sql-preview"><code><%= op.sqlTemplate %></code></div>
+        <% if (op.presets && op.presets.length) { %>
+          <div class="preset-row">
+            <span class="muted">Mẫu nhanh:</span>
+            <% op.presets.forEach(p => { %>
+              <button type="button" class="btn btn-xs preset-btn" data-preset="<%= JSON.stringify(p.values) %>"><%= p.label %></button>
+            <% }) %>
+          </div>
+        <% } %>
+
+        <form class="op-form">
+          <% if (op.params.length) { %>
+            <div class="param-grid">
+              <% op.params.forEach(param => { %>
+                <div class="param-field">
+                  <label><%= param.name %></label>
+                  <% if (param.type === 'select') { %>
+                    <select name="<%= param.name %>">
+                      <% param.options.forEach(opt => { %>
+                        <option value="<%= opt %>" <%= opt === param.defaultValue ? 'selected' : '' %>><%= opt === '' ? '(NULL / Tất cả)' : opt %></option>
+                      <% }) %>
+                    </select>
+                  <% } else { %>
+                    <input type="<%= param.type === 'number' ? 'text' : 'text' %>" name="<%= param.name %>" value="<%= param.defaultValue %>" placeholder="(NULL nếu trống)" />
+                  <% } %>
+                </div>
+              <% }) %>
+            </div>
+          <% } %>
+          <div class="actions">
+            <button type="submit" class="btn btn-primary">Execute SQL</button>
+          </div>
+        </form>
+
+        <div class="op-response" hidden></div>
+      </div>
+    </details>
+  <% }) %>
+</section>
+
+<section class="card" style="margin-top: 18px;">
+  <h3>Demo Trigger trực tiếp trong MySQL CLI (QMinh — <code>db/demo/*.sql</code>)</h3>
+  <p class="muted">Để chứng minh trigger chặn cả <code>INSERT</code>/<code>UPDATE</code> trực tiếp ngoài app (R5 giữ <code>src/</code> không chứa raw DML), chạy trong container:</p>
+  <pre class="code-box">docker exec -i dbs2-mysql mysql -u dbs2_app -pdbs2_password dbs2 &lt; db/demo/rc03_type_mismatch.sql
+docker exec -i dbs2-mysql mysql -u dbs2_app -pdbs2_password dbs2 &lt; db/demo/rc08_balance.sql</pre>
+</section>
+<%- include('partials/foot') %>
