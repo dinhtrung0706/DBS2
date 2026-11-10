@@ -97,21 +97,58 @@ SET time_zone = '+07:00';
 -- <<< sp_transaction_search
 
 -- >>> sp_category_spending_report | author: Trung | task: 2.3 (O-05) | spec: docs/05 §5.2
--- TODO (Trung):
--- CREATE PROCEDURE sp_category_spending_report(
---   IN p_actor_user_id VARCHAR(20),
---   IN p_from_date     DATE,
---   IN p_to_date       DATE,
---   IN p_min_total     DECIMAL(18,2)
--- ) READS SQL DATA
--- Validate:
---   - Actor active personal_user -> TRX-001
---   - p_from_date > p_to_date    -> QRY-001
---   - p_min_total < 0            -> QRY-003
--- Query >= 2 tables (wallet_transaction JOIN wallet JOIN category) with:
---   WHERE (recorded expenses of actor in date window)
---   GROUP BY c.category_id, c.category_name
---   HAVING SUM(t.amount) >= COALESCE(p_min_total, 0)
---   ORDER BY total_amount DESC
--- Return: category_id, category_name, transaction_count, total_amount, first_at, last_at.
+DROP PROCEDURE IF EXISTS sp_category_spending_report;
+DELIMITER $$
+CREATE PROCEDURE sp_category_spending_report(
+  IN p_actor_user_id VARCHAR(20),
+  IN p_from_date     DATE,
+  IN p_to_date       DATE,
+  IN p_min_total     DECIMAL(18,2)
+)
+READS SQL DATA
+BEGIN
+  DECLARE v_actor_id VARCHAR(20) DEFAULT NULL;
+
+  SELECT MAX(u.user_id)
+    INTO v_actor_id
+  FROM user u
+  JOIN personal_user pu ON pu.user_id = u.user_id
+  WHERE u.user_id = p_actor_user_id
+    AND u.status = 'active'
+  LIMIT 1;
+
+  IF v_actor_id IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '[TRX-001] Người dùng không tồn tại, đã bị khóa hoặc không phải người dùng cá nhân.';
+  END IF;
+
+  IF p_from_date IS NOT NULL AND p_to_date IS NOT NULL AND p_from_date > p_to_date THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '[QRY-001] Khoảng thời gian không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.';
+  END IF;
+
+  IF p_min_total IS NOT NULL AND p_min_total < 0 THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '[QRY-003] Hạn mức tối thiểu không được âm.';
+  END IF;
+
+  SELECT c.category_id,
+         c.category_name,
+         COUNT(*)           AS transaction_count,
+         SUM(t.amount)      AS total_amount,
+         MIN(t.occurred_on) AS first_at,
+         MAX(t.occurred_on) AS last_at
+  FROM wallet_transaction t
+  JOIN wallet   w ON w.wallet_id   = t.wallet_id
+  JOIN category c ON c.category_id = t.category_id
+  WHERE w.user_id = p_actor_user_id
+    AND t.status = 'recorded'
+    AND t.transaction_type = 'expense'
+    AND (p_from_date IS NULL OR t.occurred_on >= p_from_date)
+    AND (p_to_date   IS NULL OR t.occurred_on <  p_to_date + INTERVAL 1 DAY)
+  GROUP BY c.category_id, c.category_name
+  HAVING SUM(t.amount) >= COALESCE(p_min_total, 0)
+  ORDER BY total_amount DESC;
+END$$
+DELIMITER ;
 -- <<< sp_category_spending_report
