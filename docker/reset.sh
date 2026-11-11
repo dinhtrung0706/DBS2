@@ -16,7 +16,7 @@ if [[ "${1:-}" != "-y" && "${1:-}" != "--yes" ]]; then
   esac
 fi
 
-docker rm -f dbs2-mysql >/dev/null 2>&1 || true
+docker rm -f dbs2-phpmyadmin dbs2-mysql >/dev/null 2>&1 || true
 docker volume rm dbs2_mysql_data >/dev/null 2>&1 || true
 
 docker compose up -d --wait

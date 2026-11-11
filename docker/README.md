@@ -6,9 +6,9 @@ No native MySQL is installed anywhere in this project.
 
 | File | Purpose |
 | --- | --- |
-| `compose.yaml` | the server definition (image, port, volume, charset, healthcheck) |
-| `.env.example` | credentials and port; copy to `.env` |
-| `reset.sh` | throw the container and its volume away, start an empty server |
+| `compose.yaml` | the server definition (`dbs2-mysql` + `dbs2-phpmyadmin` on `127.0.0.1:8080`) |
+| `.env.example` | credentials and ports (`MYSQL_PORT`, `PMA_PORT`); copy to `.env` |
+| `reset.sh` | throw the containers and volume away, start an empty server |
 | `README.md` | this runbook |
 
 ## Quick start (from the repository root)
