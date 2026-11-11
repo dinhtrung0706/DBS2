@@ -41,6 +41,22 @@ async function main() {
       assert.strictEqual(spJson.error.code, 'NOT_DEPLOYED', `Unexpected SQL error: ${JSON.stringify(spJson.error)}`);
     }
 
+    // 4. MySQL connection & schema type rules (docs/02 §8, docs/04 §8)
+    const readiness = await db.getSchemaReadiness();
+    assert.strictEqual(readiness.connected, true, `MySQL not connected: ${readiness.error}`);
+    if (readiness.tables.length > 0) {
+      const badTypes = await db.queryReadOnly(`
+        SELECT table_name, column_name, data_type
+        FROM information_schema.columns
+        WHERE table_schema = DATABASE()
+          AND (
+            data_type IN ('float', 'double', 'enum', 'set', 'timestamp')
+            OR (column_name IN ('amount', 'initial_balance', 'current_balance', 'limit_amount') AND data_type <> 'decimal')
+          )
+      `);
+      assert.strictEqual(badTypes.length, 0, `Forbidden column types: ${JSON.stringify(badTypes)}`);
+    }
+
     console.log('smoke-check PASSED (all routes + MySQL connection + Swagger whitelist verified).');
   } finally {
     await new Promise((resolve) => server.close(resolve));
