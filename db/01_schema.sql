@@ -197,7 +197,7 @@ CREATE TABLE budget (
   end_date    DATE         NOT NULL,
   user_id     VARCHAR(20)  NOT NULL,
   CONSTRAINT pk_budget PRIMARY KEY (budget_id),
-  CONSTRAINT fk_budget_user FOREIGN KEY (user_id) REFERENCES personal_user(user_id) ON DELETE CASCADE ,
+  CONSTRAINT fk_budget_user FOREIGN KEY (user_id) REFERENCES personal_user(user_id) ON DELETE CASCADE,
   -- RC-05: Ngày bắt đầu không sau ngày kết thúc
   CONSTRAINT chk_budget_dates CHECK (start_date <= end_date)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
