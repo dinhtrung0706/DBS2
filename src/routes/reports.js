@@ -20,6 +20,8 @@ router.get('/reports', async (req, res) => {
   let totalSpending = 0;
   let budgetOptions = [];
   let budgetCard = null;
+  let budgetItems = [];
+  let budgetTotals = { limit: 0, used: 0, remaining: 0 };
   let walletChecks = [];
 
   try {
@@ -68,6 +70,49 @@ router.get('/reports', async (req, res) => {
         state,
         overspend: Math.max(0, used - limit),
       };
+      const itemRows = await db.queryReadOnly(
+        `SELECT bi.item_no,
+                bi.category_id,
+                c.category_name,
+                bi.limit_amount,
+                fn_budget_usage(?, bi.category_id) AS used_amount
+           FROM budget_item bi
+           JOIN category c ON c.category_id = bi.category_id
+          WHERE bi.budget_id = ?
+          ORDER BY bi.item_no`,
+        [budgetId, budgetId],
+      );
+      const cents = (v) => Math.round(Number(v || 0) * 100);
+      budgetItems = itemRows.map((r) => {
+        const usedC = cents(r.used_amount);
+        const limitC = cents(r.limit_amount);
+        let status = "CHUA_CHI";
+        if (usedC > 0 && usedC < limitC) status = "TRONG_HAN_MUC";
+        else if (usedC > 0 && usedC === limitC) status = "DAT_HAN_MUC";
+        else if (usedC > limitC) status = "VUOT_HAN_MUC";
+        const state =
+          status === "VUOT_HAN_MUC"
+            ? "over"
+            : status === "DAT_HAN_MUC"
+              ? "warn"
+              : "ok";
+        return {
+          ...r,
+          used_amount: usedC / 100,
+          remaining_amount: (limitC - usedC) / 100,
+          pct: limitC > 0 ? Math.round((usedC / limitC) * 100) : 0,
+          status,
+          state,
+        };
+      });
+      budgetTotals = budgetItems.reduce(
+        (acc, it) => ({
+          limit: acc.limit + cents(it.limit_amount) / 100,
+          used: acc.used + it.used_amount,
+          remaining: acc.remaining + it.remaining_amount,
+        }),
+        { limit: 0, used: 0, remaining: 0 },
+      );
     }
   } catch (err) {
     if (!banner) banner = { type: 'error', text: db.normalizeSqlError(err).message };
@@ -86,16 +131,24 @@ router.get('/reports', async (req, res) => {
     if (!banner) banner = { type: 'error', text: db.normalizeSqlError(err).message };
   }
 
-  res.render('reports/index', {
-    title: 'Báo cáo & Hàm SQL (S3)',
-    activeTab: 's3',
-    filters: { from_date: fromDate, to_date: toDate, min_total: minTotalRaw, budget_id: budgetId, category_id: categoryId },
+  res.render("reports/index", {
+    title: "Báo cáo & Hàm SQL (S3)",
+    activeTab: "s3",
+    filters: {
+      from_date: fromDate,
+      to_date: toDate,
+      min_total: minTotalRaw,
+      budget_id: budgetId,
+      category_id: categoryId,
+    },
     banner,
     spendingRows,
     maxSpending,
     totalSpending,
     budgetOptions,
     budgetCard,
+    budgetItems,
+    budgetTotals,
     walletChecks,
   });
 });
