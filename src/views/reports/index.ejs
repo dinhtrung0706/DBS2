@@ -67,9 +67,8 @@
   <% } %>
 </section>
 
-<div class="two-col">
-  <section class="card">
-    <h2>Panel B — Mức sử dụng ngân sách (<code>fn_budget_usage</code>)</h2>
+<section class="card" style="margin-bottom:16px;">
+  <h2>Panel B — Mức sử dụng ngân sách (<code>fn_budget_usage</code>)</h2>
     <% if (!budgetOptions.length) { %>
       <p class="empty-state">Chưa có ngân sách cho actor <%= actorUserId %>.</p>
     <% } else { %>
@@ -100,8 +99,70 @@
           <div class="bar-track"><div class="bar-fill bar-<%= budgetCard.state %>" data-width="<%= Math.min(budgetCard.pct, 100) %>"></div></div>
         </div>
       <% } %>
+      <% if (budgetItems.length) { %>
+        <h3 style="margin:16px 0 8px; font-size:14px;">Tất cả mục của ngân sách <%= filters.budget_id %>
+        </h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Danh mục</th>
+                <th scope="col" class="num">Hạn mức</th>
+                <th scope="col" class="num">Đã chi</th>
+                <th scope="col" class="num">Còn lại</th>
+                <th scope="col" class="num">Tỷ lệ</th>
+                <th scope="col">Trạng thái</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% budgetItems.forEach(it=> { %>
+                <tr>
+                  <td>
+                    <%= it.item_no %>
+                  </td>
+                  <td>
+                    <%= it.category_name %> (<code><%= it.category_id %></code>)
+                  </td>
+                  <td class="num">
+                    <%= formatVnd(it.limit_amount) %>
+                  </td>
+                  <td class="num">
+                    <%= formatVnd(it.used_amount) %>
+                  </td>
+                  <td class="num">
+                    <%= formatVnd(it.remaining_amount) %>
+                  </td>
+                  <td class="num">
+                    <%= it.pct %>%
+                  </td>
+                  <td><span class="status-badge status-<%= it.state %>">
+                      <%= it.status %>
+                    </span></td>
+                </tr>
+                <% }) %>
+            </tbody>
+            <tfoot>
+              <tr>
+                <th colspan="2">Tổng cộng</th>
+                <th class="num">
+                  <%= formatVnd(budgetTotals.limit) %>
+                </th>
+                <th class="num">
+                  <%= formatVnd(budgetTotals.used) %>
+                </th>
+                <th class="num">
+                  <%= formatVnd(budgetTotals.remaining) %>
+                </th>
+                <th colspan="2"></th>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      <% } %>
     <% } %>
   </section>
+
 
   <section class="card">
     <h2>Panel C — Đối soát số dư ví (<code>fn_wallet_balance</code>)</h2>
