@@ -321,25 +321,90 @@ DELIMITER ;
 -- <<< sp_transaction_delete
 
 -- >>> sp_transaction_search | author: Vũ | task: 2.3 (O-04) | spec: docs/05 §5.1
--- TODO (Vũ):
--- CREATE PROCEDURE sp_transaction_search(
---   IN p_actor_user_id    VARCHAR(20),
---   IN p_from_date        DATE,
---   IN p_to_date          DATE,
---   IN p_keyword          VARCHAR(100),
---   IN p_transaction_type VARCHAR(10),
---   IN p_status           VARCHAR(10),
---   IN p_wallet_id        VARCHAR(20),
---   IN p_category_id      VARCHAR(20),
---   IN p_sort_key         VARCHAR(20)
--- ) READS SQL DATA
--- Validate:
---   - Actor active personal_user -> TRX-001
---   - p_from_date > p_to_date    -> QRY-001
---   - p_sort_key in ('date_desc','date_asc','amount_desc','amount_asc','') -> QRY-002
--- Query >= 2 tables (wallet_transaction JOIN wallet JOIN category) with WHERE filters + CASE ORDER BY.
--- Return: transaction_id, occurred_on, wallet_id, wallet_name, category_id, category_name,
---         transaction_type, amount, status, note.
+DROP PROCEDURE IF EXISTS sp_transaction_search;
+DELIMITER $
+CREATE PROCEDURE sp_transaction_search(
+  IN p_actor_user_id    VARCHAR(20),
+  IN p_from_date        DATE,
+  IN p_to_date          DATE,
+  IN p_keyword          VARCHAR(100),
+  IN p_transaction_type VARCHAR(10),
+  IN p_status           VARCHAR(10),
+  IN p_wallet_id        VARCHAR(20),
+  IN p_category_id      VARCHAR(20),
+  IN p_sort_key         VARCHAR(20)
+)
+READS SQL DATA
+BEGIN
+  DECLARE v_actor_id VARCHAR(20) DEFAULT NULL;
+  DECLARE v_sort_key VARCHAR(20);
+
+  -- Only an active personal user may search their own transactions.
+  SELECT MAX(u.user_id)
+    INTO v_actor_id
+  FROM `user` u
+  JOIN personal_user pu ON pu.user_id = u.user_id
+  WHERE u.user_id = p_actor_user_id
+    AND u.status = 'active';
+
+  IF v_actor_id IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '[TRX-001] Người dùng không tồn tại, đã bị khóa hoặc không phải người dùng cá nhân.';
+  END IF;
+
+  IF p_from_date IS NOT NULL AND p_to_date IS NOT NULL AND p_from_date > p_to_date THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '[QRY-001] Khoảng thời gian không hợp lệ: ngày bắt đầu phải trước hoặc bằng ngày kết thúc.';
+  END IF;
+
+  IF p_sort_key IS NULL OR TRIM(p_sort_key) = '' THEN
+    SET v_sort_key = 'date_desc';
+  ELSE
+    SET v_sort_key = LOWER(TRIM(p_sort_key));
+  END IF;
+
+  IF v_sort_key NOT IN ('date_desc', 'date_asc', 'amount_desc', 'amount_asc') THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = '[QRY-002] Khóa sắp xếp không hợp lệ.';
+  END IF;
+
+  SELECT t.transaction_id,
+         t.occurred_on,
+         t.wallet_id,
+         w.wallet_name,
+         t.category_id,
+         c.category_name,
+         t.transaction_type,
+         t.amount,
+         t.status,
+         t.note
+  FROM wallet_transaction t
+  JOIN wallet w ON w.wallet_id = t.wallet_id
+  JOIN category c ON c.category_id = t.category_id
+  WHERE w.user_id = v_actor_id
+    AND (p_from_date IS NULL OR t.occurred_on >= p_from_date)
+    AND (p_to_date IS NULL OR t.occurred_on < p_to_date + INTERVAL 1 DAY)
+    AND (p_keyword IS NULL OR TRIM(p_keyword) = ''
+         OR t.transaction_id LIKE CONCAT('%', TRIM(p_keyword), '%')
+         OR t.note LIKE CONCAT('%', TRIM(p_keyword), '%')
+         OR w.wallet_name LIKE CONCAT('%', TRIM(p_keyword), '%')
+         OR c.category_name LIKE CONCAT('%', TRIM(p_keyword), '%'))
+    AND (p_transaction_type IS NULL OR TRIM(p_transaction_type) = ''
+         OR t.transaction_type = LOWER(TRIM(p_transaction_type)))
+    AND (p_status IS NULL OR TRIM(p_status) = ''
+         OR t.status = LOWER(TRIM(p_status)))
+    AND (p_wallet_id IS NULL OR TRIM(p_wallet_id) = ''
+         OR t.wallet_id = TRIM(p_wallet_id))
+    AND (p_category_id IS NULL OR TRIM(p_category_id) = ''
+         OR t.category_id = TRIM(p_category_id))
+  ORDER BY
+    CASE WHEN v_sort_key = 'date_desc'   THEN t.occurred_on END DESC,
+    CASE WHEN v_sort_key = 'date_asc'    THEN t.occurred_on END ASC,
+    CASE WHEN v_sort_key = 'amount_desc' THEN t.amount END DESC,
+    CASE WHEN v_sort_key = 'amount_asc'  THEN t.amount END ASC,
+    t.transaction_id ASC;
+END$
+DELIMITER ;
 -- <<< sp_transaction_search
 
 -- >>> sp_category_spending_report | author: Trung | task: 2.3 (O-05) | spec: docs/05 §5.2
